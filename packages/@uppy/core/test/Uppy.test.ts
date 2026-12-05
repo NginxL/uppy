@@ -1499,6 +1499,35 @@ describe('src/Core', () => {
       expect(onUpload).toHaveBeenCalled()
     })
 
+    it('should emit complete when retryUpload succeeds', async () => {
+      using core = new Core()
+      core.addUploader(async (fileIDs) => {
+        for (const id of fileIDs) {
+          core.emit('upload-success', core.getFile(id), {
+            status: 201,
+            body: {},
+          })
+        }
+      })
+
+      const fileID = core.addFile({
+        source: 'vi',
+        name: 'a.txt',
+        type: 'text/plain',
+        data: new Blob(['a']),
+      })
+      core.setFileState(fileID, { error: 'something went wrong' })
+
+      const onComplete = vi.fn()
+      core.on('complete', onComplete)
+
+      const result = await core.retryUpload(fileID)
+
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      expect(onComplete).toHaveBeenCalledWith(result)
+      expect(result?.successful?.map((file) => file.id)).toEqual([fileID])
+    })
+
     it('should not start a new upload if there are no failed files', async () => {
       const onUpload = vi.fn()
 
