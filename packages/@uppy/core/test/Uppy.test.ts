@@ -1499,6 +1499,40 @@ describe('src/Core', () => {
       expect(onUpload).toHaveBeenCalled()
     })
 
+    it('should emit complete after retrying a single file', async () => {
+      let shouldFail = true
+      using core = new Core()
+      core.addUploader(async (fileIDs) => {
+        for (const id of fileIDs) {
+          const file = core.getFile(id)
+          if (shouldFail) {
+            core.emit('upload-error', file, new Error('Network error'))
+          } else {
+            core.emit('upload-success', file, { status: 201, body: {} })
+          }
+        }
+      })
+
+      const id = core.addFile({
+        source: 'vi',
+        name: 'foo.jpg',
+        type: 'image/jpeg',
+        data: await fetchTestImage(),
+      })
+
+      await core.upload()
+      shouldFail = false
+      const onComplete = vi.fn()
+      core.on('complete', onComplete)
+
+      const result = await core.retryUpload(id)
+
+      expect(onComplete).toHaveBeenCalledTimes(1)
+      expect(onComplete).toHaveBeenCalledWith(result)
+      expect(result?.successful?.map((file) => file.id)).toEqual([id])
+      expect(result?.failed).toEqual([])
+    })
+
     it('should not start a new upload if there are no failed files', async () => {
       const onUpload = vi.fn()
 
