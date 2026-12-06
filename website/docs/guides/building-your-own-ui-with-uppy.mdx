@@ -11,6 +11,11 @@ inside the same `UppyContextProvider`. Add `FilesList` where you want the
 selected files to appear. For an existing file input, see how to
 [connect a plain HTML form](#upload-from-a-plain-html-form) to [Uppy Core](/docs/uppy/).
 
+The Dashboard provides file selection, progress, previews, and accessible
+controls out of the box. Building your own UI gives you full control over the
+markup and behavior, but you are responsible for the equivalent controls,
+status feedback, and accessibility.
+
 ## Build a React uploader with headless components
 
 This example uses the [tus plugin](/docs/tus/) for resumable uploads.
@@ -159,6 +164,54 @@ form.addEventListener('submit', async (event) => {
 
 If your app removes the form without a page reload, call `uppy.destroy()` to
 cancel any active upload and uninstall the uploader.
+
+## Add programmatic file selection and image previews
+
+You can keep a completely custom file input and pass each browser `File` to
+`uppy.addFile()`. The same approach works for files from drag-and-drop, the
+Clipboard API, or another acquisition source.
+
+```js
+const input = document.querySelector('#file-input')
+
+input.addEventListener('change', () => {
+  for (const data of input.files ?? []) {
+    uppy.addFile({
+      name: data.name,
+      type: data.type,
+      data,
+    })
+  }
+})
+```
+
+For local images, install [Thumbnail Generator](/docs/thumbnail-generator) and
+listen for `thumbnail:generated` instead of building and managing object URLs
+yourself.
+
+```shell
+npm install @uppy/thumbnail-generator
+```
+
+```js
+import ThumbnailGenerator from '@uppy/thumbnail-generator'
+
+uppy.use(ThumbnailGenerator, { thumbnailWidth: 320 })
+
+const previews = document.querySelector('#previews')
+
+uppy.on('thumbnail:generated', (file, preview) => {
+  const image = document.createElement('img')
+  image.src = preview
+  image.alt = `Preview of ${file.name}`
+  image.dataset.fileId = file.id
+  previews.append(image)
+})
+```
+
+Thumbnails are generated for local files. Remote files selected through
+Companion do not generally have local previews. Keep the file ID if you need to
+remove or update a preview when the corresponding file is removed.
 
 ## Bundle size
 
